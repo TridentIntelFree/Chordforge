@@ -930,7 +930,7 @@ function startLoopSource(t, when){
   if(t.loopSource){ try{t.loopSource.stop();}catch(e){} }
   const src = AC.createBufferSource();
   src.buffer = t.loopBuffer; src.loop=true;
-  if(!t.loopGain){ t.loopGain = AC.createGain(); t.loopGain.connect(t.sumGain); }
+  if(!t.loopGain){ t.loopGain = AC.createGain(); t.loopGain.connect(t.fx.input); }
   src.connect(t.loopGain);
   // align phase to transport
   const now = AC.currentTime;
