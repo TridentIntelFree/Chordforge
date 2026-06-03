@@ -382,7 +382,7 @@
       <label class="row">Master <input type="range" class="acc" id="master" min="0" max="100" value="80"><span class="v" id="masterV">80</span></label>
     </div>
     <div id="trackStrips"></div>
-    <div class="hint">Tap a track to select it for playing. <b>ARM</b> a track, press <b>PLAY</b> then <b>REC</b> — it captures one loop in time and repeats it. Build a song by recording bass on one track, chords on another, melody on a third.</div>
+    <div class="hint">Tap a track to focus it for playing. <b>ARM</b> the track you want to record onto (this also focuses it), press <b>PLAY</b> then <b>REC</b> — it captures one loop in time and repeats it. Layer a song by recording one track, then arming the next.</div>
   </section>
 
   <!-- FX -->
@@ -410,7 +410,7 @@
           <button class="pe-b warn" id="padClear">✕ CLEAR PAD</button>
         </div>
       </div>
-      <div class="hint">Pads play through your <b>selected track</b> (the one highlighted in MIX) using its FX — so if that track is armed while the looper records, your finger-drumming is captured into the loop. <b>GRAB OUTPUT</b> samples 2s of whatever you're playing; <b>RECORD MIC</b> uses your microphone.</div>
+      <div class="hint"><b>To loop a pad into a track:</b> in MIX, <b>ARM</b> the track you want (this focuses it so pads play through it), press <b>PLAY</b> then <b>REC</b>, then tap the pad in time — what you play during one loop becomes that track's loop, with its FX. <b>GRAB OUTPUT</b> samples 2s of whatever you're playing; <b>RECORD MIC</b> uses your microphone.</div>
     </div>
   </section>
 
@@ -961,7 +961,7 @@ function toggleRecord(){
   const nextBoundary = now + (T.loopDur - elapsed) + 0.001;
   T.recTargetStart = nextBoundary;
   T.recState="waiting";
-  beginCaptureNode(tracks[T.recArmedTrack]);
+  beginCaptureNode(tracks[selTrack]);
   document.getElementById("btnRec").classList.add("on");
   toast("Recording arms on the next downbeat...");
 }
@@ -1405,7 +1405,7 @@ function renderTrackStrips(){
     // buttons
     d.querySelectorAll(".sq").forEach(btn=>{
       btn.onclick=(e)=>{ e.stopPropagation(); const a=btn.dataset.a;
-        if(a==="arm"){ T.recArmedTrack = (T.recArmedTrack===t.idx?-1:t.idx); }
+        if(a==="arm"){ if(T.recArmedTrack===t.idx){ T.recArmedTrack=-1; } else { T.recArmedTrack=t.idx; selectTrack(t.idx); } }
         else if(a==="m"){ t.mute=!t.mute; updateRouting(); }
         else if(a==="s"){ t.solo=!t.solo; updateRouting(); }
         else if(a==="clr"){ if(t.loopSource){try{t.loopSource.stop();}catch(_){}}t.loopSource=null;t.loopBuffer=null; }
@@ -1417,7 +1417,7 @@ function renderTrackStrips(){
   });
 }
 
-function selectTrack(i){ selTrack=i; fxViewTrack=i; renderInstChips(); renderTrackStrips(); renderFxRack(); updateScreen(); }
+function selectTrack(i){ selTrack=i; fxViewTrack=i; if(T.recArmedTrack>=0) T.recArmedTrack=i; renderInstChips(); renderTrackStrips(); renderFxRack(); updateScreen(); }
 
 /* FX rack */
 const FX_DEFS=[
