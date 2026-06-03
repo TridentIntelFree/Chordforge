@@ -31,7 +31,8 @@
     --inset:inset 0 2px 6px rgba(0,0,0,.6), inset 0 -1px 0 rgba(255,255,255,.04);
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
-  html,body{margin:0;height:100%;}
+  html,body{margin:0;height:100%;touch-action:manipulation;-webkit-text-size-adjust:100%;}
+  *{touch-action:manipulation;}
   body{
     background:
       radial-gradient(1200px 600px at 50% -10%, rgba(255,179,64,.08), transparent 60%),
@@ -221,13 +222,25 @@
 
   /* ---------- SAMPLER ---------- */
   .padgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
-  .pad{aspect-ratio:1/1;border-radius:12px;border:1px solid var(--line2);background:linear-gradient(180deg,var(--panel2),#11141b);box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;position:relative;overflow:hidden;touch-action:none;padding:4px;}
+  .pad{aspect-ratio:1/1;border-radius:12px;border:1px solid var(--line2);background:linear-gradient(180deg,var(--panel2),#11141b);box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;position:relative;overflow:hidden;touch-action:manipulation;padding:4px;}
   .pad .num{position:absolute;top:5px;left:7px;font-family:"DM Mono",monospace;font-size:9px;color:var(--ink-faint);}
   .pad .pn{font-size:10px;color:var(--ink-dim);text-align:center;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;}
   .pad.full .pn{color:var(--ink);}
   .pad.full{border-color:var(--t3);}
   .pad.down{transform:translateY(2px);box-shadow:var(--inset);background:linear-gradient(180deg,#2e1020,#1a0a13);border-color:var(--t3);}
   .pad .x{position:absolute;top:3px;right:5px;font-size:11px;color:var(--ink-faint);width:18px;height:18px;display:flex;align-items:center;justify-content:center;}
+  .pad.sel{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber), var(--shadow);}
+  .pad.sel .num{color:var(--amber);}
+  .padeditor{margin-top:12px;background:var(--panel2);border:1px solid var(--line2);border-radius:11px;padding:11px;}
+  .pe-head{font-family:"DM Mono",monospace;font-size:11px;color:var(--ink-dim);margin-bottom:9px;}
+  .pe-head #peName{color:var(--amber);}
+  .pe-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .pe-b{padding:12px 6px;border-radius:9px;background:linear-gradient(180deg,#1b1f29,#12151c);border:1px solid var(--line2);color:var(--ink);font-size:12px;font-weight:600;text-align:center;cursor:pointer;display:block;}
+  .pe-b:active{transform:translateY(1px);}
+  .pe-b.warn{color:#ff8b8b;border-color:#5a2330;}
+  .pe-b input{display:none;}
+  .pe-b.rec{background:linear-gradient(180deg,#ff4d4d,#c41e1e);border-color:#ff8080;color:#fff;animation:recpulse 1s infinite;}
+  @keyframes recpulse{0%,100%{opacity:1}50%{opacity:.62}}
   .samptools{display:flex;gap:8px;margin-bottom:12px;}
   .samptools button, .filebtn{flex:1;padding:10px 4px;border-radius:9px;background:var(--panel2);border:1px solid var(--line2);color:var(--ink-dim);font-size:11px;font-weight:600;text-align:center;}
   .filebtn{display:block;cursor:pointer;}
@@ -386,13 +399,18 @@
   <section class="panel" id="panel-samp">
     <div class="card">
       <h3><span class="dot"></span>Sampler · 8 pads</h3>
-      <div class="samptools">
-        <label class="filebtn">LOAD FILE → next pad<input type="file" id="sampFile" accept="audio/*"></label>
-        <button id="resampBtn">RESAMPLE 2s</button>
-      </div>
-      <label class="row">Pads play through <select id="sampRoute"><option value="-1">Selected track</option><option value="0">Track 1</option><option value="1">Track 2</option><option value="2">Track 3</option><option value="3">Track 4</option></select></label>
+      <div class="hint" style="margin-top:0">Tap a pad to play it. To put a sound on a pad, tap the pad to select it, then choose how to fill it below.</div>
       <div class="padgrid" id="padGrid"></div>
-      <div class="hint">Load any audio file into a pad, or <b>RESAMPLE</b> to grab 2 seconds of whatever you're playing. Pads route through a track, so you can record finger-drumming straight into the looper with that track's FX.</div>
+      <div class="padeditor" id="padEditor">
+        <div class="pe-head">Pad <span id="peNum">1</span> · <span id="peName">empty</span></div>
+        <div class="pe-btns">
+          <button class="pe-b" id="micBtn">🎤 RECORD MIC</button>
+          <label class="pe-b filebtn">📁 LOAD FILE<input type="file" id="sampFile" accept="audio/*"></label>
+          <button class="pe-b" id="resampBtn">↻ GRAB OUTPUT 2s</button>
+          <button class="pe-b warn" id="padClear">✕ CLEAR PAD</button>
+        </div>
+      </div>
+      <div class="hint">Pads play through your <b>selected track</b> (the one highlighted in MIX) using its FX — so if that track is armed while the looper records, your finger-drumming is captured into the loop. <b>GRAB OUTPUT</b> samples 2s of whatever you're playing; <b>RECORD MIC</b> uses your microphone.</div>
     </div>
   </section>
 
@@ -402,13 +420,19 @@
       <h3><span class="dot"></span>Save in browser</h3>
       <input class="slotname" id="slotName" placeholder="name this version..." spellcheck="false">
       <button class="btn primary" id="saveBtn">SAVE VERSION</button>
+      <div class="hint" style="margin-top:8px">Keeps this version <b>inside the app on this device</b> so you can reopen and keep editing later. Nothing downloads.</div>
       <div class="savelist" id="saveList"></div>
     </div>
     <div class="card">
-      <h3><span class="dot"></span>Files</h3>
+      <h3><span class="dot"></span>Export the audio</h3>
+      <button class="btn primary" id="wavBtn">⬇ EXPORT AUDIO (.wav)</button>
+      <div class="hint" style="margin-top:8px;margin-bottom:0">The finished <b>song as an audio file</b> you can play or share anywhere. Tap to start recording the mix, press <b>PLAY</b> and let your loops run, then tap again to stop and download. (Same as <b>BOUNCE</b> in the transport bar.)</div>
+    </div>
+    <div class="card">
+      <h3><span class="dot"></span>Back up &amp; move between devices</h3>
       <button class="btn" id="exportBtn">EXPORT PROJECT (.json)</button>
       <label class="btn filebtn" style="margin-bottom:9px">IMPORT PROJECT (.json)<input type="file" id="importFile" accept="application/json,.json"></label>
-      <div class="hint" style="margin-bottom:12px">Project files include your settings, recorded loops and samples — fully portable.</div>
+      <div class="hint" style="margin-bottom:12px">A <b>.json</b> is an <b>editable backup</b> of the whole project — settings, recorded loops and samples. It is <b>not audio</b>; use it to keep a copy or move to another device, then reopen it with <b>IMPORT</b>. For something you can listen to, use <b>EXPORT AUDIO</b> above.</div>
     </div>
     <div class="card">
       <h3><span class="dot"></span>New project</h3>
@@ -491,7 +515,19 @@ const PRESETS = [
   {name:"Synth Brass",cat:"BRASS",osc:[{type:"sawtooth",semi:0,detune:-7,gain:.5},{type:"sawtooth",semi:0,detune:7,gain:.5}],filt:{f:1600,q:2,env:1.2,a:.05,d:.25,s:.7,r:.25},amp:{a:.04,d:.2,s:.85,r:.22}},
   {name:"Saw Organ",cat:"BRASS",osc:[{type:"sawtooth",semi:0,detune:0,gain:.5},{type:"sawtooth",semi:12,detune:3,gain:.35},{type:"sawtooth",semi:7,detune:0,gain:.3}],filt:{f:4000,q:.7,env:0,a:.01,d:.05,s:1,r:.1},amp:{a:.01,d:.05,s:1,r:.1},sus:true},
   {name:"Noise Sweep",cat:"ATMOS",noise:true,filt:{f:300,q:6,env:6,a:.4,d:1.5,s:.2,r:.8},amp:{a:.4,d:1.4,s:.4,r:.8}},
-  {name:"Drone",cat:"ATMOS",osc:[{type:"sawtooth",semi:0,detune:-15,gain:.4},{type:"sawtooth",semi:0,detune:15,gain:.4},{type:"sine",semi:-12,detune:0,gain:.4}],filt:{f:1400,q:2,env:0,a:1,d:1,s:.9,r:1.5},amp:{a:1,d:1,s:.9,r:1.6},lfo:{tgt:"filter",rate:.15,amt:700},sus:true}
+  {name:"Drone",cat:"ATMOS",osc:[{type:"sawtooth",semi:0,detune:-15,gain:.4},{type:"sawtooth",semi:0,detune:15,gain:.4},{type:"sine",semi:-12,detune:0,gain:.4}],filt:{f:1400,q:2,env:0,a:1,d:1,s:.9,r:1.5},amp:{a:1,d:1,s:.9,r:1.6},lfo:{tgt:"filter",rate:.15,amt:700},sus:true},
+
+  /* ---- PERCUSSION / SUB HITS (one-shots, ignore note-off; pitched by the key you press) ---- */
+  {name:"Sub Kick",cat:"PERC",perc:true,oneshot:true,osc:[{type:"sine",semi:0,detune:0,gain:1}],pitchEnv:{amt:20,time:.05},filt:{f:220,q:0,env:0,a:.002,d:.30,s:0,r:.06},amp:{a:.002,d:.30,s:0,r:.06}},
+  {name:"808 Boom",cat:"PERC",perc:true,oneshot:true,osc:[{type:"sine",semi:0,detune:0,gain:1}],pitchEnv:{amt:14,time:.08},filt:{f:300,q:0,env:0,a:.002,d:.7,s:0,r:.12},amp:{a:.002,d:.7,s:0,r:.12}},
+  {name:"Punch Kick",cat:"PERC",perc:true,oneshot:true,osc:[{type:"triangle",semi:0,detune:0,gain:1}],pitchEnv:{amt:28,time:.025},filt:{f:600,q:0,env:0,a:.001,d:.15,s:0,r:.03},amp:{a:.001,d:.15,s:0,r:.03}},
+  {name:"Sub Drop",cat:"PERC",perc:true,oneshot:true,osc:[{type:"sine",semi:0,detune:0,gain:1}],pitchEnv:{amt:34,time:.45},filt:{f:400,q:0,env:0,a:.003,d:.6,s:0,r:.12},amp:{a:.003,d:.6,s:0,r:.12}},
+  {name:"Sub Tom",cat:"PERC",perc:true,oneshot:true,osc:[{type:"sine",semi:0,detune:0,gain:1}],pitchEnv:{amt:10,time:.10},filt:{f:500,q:0,env:0,a:.002,d:.35,s:0,r:.06},amp:{a:.002,d:.35,s:0,r:.06}},
+  {name:"Snare",cat:"PERC",perc:true,oneshot:true,noise:true,filt:{f:1600,type:"highpass",q:.8,env:0,a:.001,d:.18,s:0,r:.04},amp:{a:.001,d:.18,s:0,r:.04}},
+  {name:"Clap",cat:"PERC",perc:true,oneshot:true,noise:true,filt:{f:1100,type:"highpass",q:.7,env:0,a:.001,d:.13,s:0,r:.05},amp:{a:.001,d:.13,s:0,r:.05}},
+  {name:"Closed Hat",cat:"PERC",perc:true,oneshot:true,noise:true,filt:{f:7500,type:"highpass",q:.7,env:0,a:.001,d:.04,s:0,r:.02},amp:{a:.001,d:.04,s:0,r:.02}},
+  {name:"Open Hat",cat:"PERC",perc:true,oneshot:true,noise:true,filt:{f:6500,type:"highpass",q:.7,env:0,a:.001,d:.28,s:0,r:.06},amp:{a:.001,d:.28,s:0,r:.06}},
+  {name:"Rim/Tick",cat:"PERC",perc:true,oneshot:true,noise:true,filt:{f:3000,type:"highpass",q:1.2,env:0,a:.0005,d:.05,s:0,r:.02},amp:{a:.0005,d:.05,s:0,r:.02}}
 ];
 
 /* ---------- per-track state ---------- */
@@ -707,7 +743,11 @@ function playVoice(t, midi, vel, when, dur){
       osc.frequency.value=f; osc.detune.value=o.detune||0;
       const g = AC.createGain(); g.gain.value=(o.gain==null?0.6:o.gain);
       osc.connect(g); g.connect(amp);
-      if(p.glide && t._lastFreq){ osc.frequency.setValueAtTime(t._lastFreq*Math.pow(2,(o.semi||0)/12),when); osc.frequency.exponentialRampToValueAtTime(f,when+p.glide);}
+      if(p.pitchEnv){
+        const startF = Math.max(20, f*Math.pow(2,(p.pitchEnv.amt||0)/12));
+        osc.frequency.setValueAtTime(startF, when);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20,f), when+(p.pitchEnv.time||0.05));
+      } else if(p.glide && t._lastFreq){ osc.frequency.setValueAtTime(t._lastFreq*Math.pow(2,(o.semi||0)/12),when); osc.frequency.exponentialRampToValueAtTime(f,when+p.glide);}
       sources.push(osc);
     });
     t._lastFreq=freq;
@@ -724,9 +764,19 @@ function playVoice(t, midi, vel, when, dur){
     lfo.start(when);
   }
 
-  // ---- filter envelope (use track tone as base cutoff) ----
-  const baseCut = Math.min(t.tone, 18000);
-  const peak = Math.min(baseCut*(1+p.filt.env*1.2)+1500, 19000);
+  // ---- filter envelope ----
+  // Percussion uses its own filter (and type) so hats/snares stay crisp regardless
+  // of the track tone knob; everything else uses the track tone as the cutoff base.
+  let baseCut, peak;
+  if(p.perc){
+    filt.type = p.filt.type || "lowpass";
+    baseCut = p.filt.f;
+    peak = Math.min(p.filt.f*(1+(p.filt.env||0)*1.2)+800, 19000);
+  } else {
+    filt.type = "lowpass";
+    baseCut = Math.min(t.tone, 18000);
+    peak = Math.min(baseCut*(1+p.filt.env*1.2)+1500, 19000);
+  }
   filt.frequency.setValueAtTime(p.filt.env>0?Math.max(120,baseCut*0.35):baseCut, when);
   if(p.filt.env>0){
     filt.frequency.linearRampToValueAtTime(peak, when+p.filt.a+0.001);
@@ -757,6 +807,8 @@ function playVoice(t, midi, vel, when, dur){
 
   // if a duration is supplied (arp / one-shot), auto-release
   if(dur!=null){ releaseAt(when+dur); }
+  // one-shot percussion ignores note-off and decays on its own
+  else if(p.oneshot){ releaseAt(when + Math.max(.002,a.a) + a.d + 0.02); }
 
   const handle = { stop:releaseAt };
   t.activeVoices.add(handle);
@@ -1008,12 +1060,14 @@ function toggleBounce(){
   masterComp.connect(sp); sp.connect(AC.destination);
   MX.node=sp;
   document.getElementById("btnMix").classList.add("on");
-  toast("Recording mix... press BOUNCE again to stop");
+  const wb=document.getElementById("wavBtn"); if(wb){ wb.classList.add("primary"); wb.textContent="● STOP & SAVE WAV"; }
+  toast("Recording mix... press again to stop & download");
 }
 function stopBounce(){
   MX.recording=false;
   try{ masterComp.disconnect(MX.node); MX.node.disconnect(); }catch(e){}
   document.getElementById("btnMix").classList.remove("on");
+  const wb=document.getElementById("wavBtn"); if(wb){ wb.textContent="⬇ EXPORT AUDIO (.wav)"; }
   // assemble
   let total=0; MX.chunks.forEach(c=>total+=c[0].length);
   const L=new Float32Array(total), R=new Float32Array(total);
@@ -1029,28 +1083,40 @@ function stopBounce(){
    SAMPLER
    ============================================================ */
 const PADS = new Array(8).fill(null); // {name, buffer}
-let nextPad=0;
+let selPad=0;
+
+function selectPad(i){ selPad=i; renderPads(); }
+function updatePadEditor(){
+  const numEl=document.getElementById("peNum"), nameEl=document.getElementById("peName");
+  if(numEl) numEl.textContent=selPad+1;
+  if(nameEl) nameEl.textContent = PADS[selPad]? PADS[selPad].name : "empty";
+}
+
 function loadSampleFile(file){
+  if(!AC) return;
+  const target=selPad;
   const fr=new FileReader();
   fr.onload=()=>{ AC.decodeAudioData(fr.result.slice(0)).then(buf=>{
-    const slot=nextPad%8; PADS[slot]={name:file.name.replace(/\.[^.]+$/,"").slice(0,12), buffer:buf};
-    nextPad=slot+1; renderPads(); toast("Loaded to pad "+(slot+1));
+    PADS[target]={name:file.name.replace(/\.[^.]+$/,"").slice(0,12), buffer:buf};
+    renderPads(); toast("Loaded to pad "+(target+1));
   }).catch(()=>toast("Could not decode that audio")); };
   fr.readAsArrayBuffer(file);
 }
+
 function playPad(i){
   const p=PADS[i]; if(!p||!AC) return;
-  const route=+document.getElementById("sampRoute").value;
-  const t = route<0?tracks[selTrack]:tracks[route];
+  const t = tracks[selTrack]; // pads play through the selected track (with its FX, loop-recordable)
   const src=AC.createBufferSource(); src.buffer=p.buffer;
   const g=AC.createGain(); g.gain.value=0.9;
   src.connect(g); g.connect(t.liveGain);
   src.start();
 }
+
 function resampleToPad(){
   if(!AC){return;}
+  const target=selPad;
   const dur=2.0; const sp=AC.createScriptProcessor(4096,2,2);
-  const chunks=[]; let collected=0; const need=Math.round(dur*SR);
+  const chunks=[]; let collected=0; const need=Math.round(dur*SR); let done=false;
   sp.onaudioprocess=(e)=>{
     const L=e.inputBuffer.getChannelData(0), R=e.inputBuffer.numberOfChannels>1?e.inputBuffer.getChannelData(1):e.inputBuffer.getChannelData(0);
     chunks.push([new Float32Array(L),new Float32Array(R)]); collected+=L.length;
@@ -1058,16 +1124,66 @@ function resampleToPad(){
     if(collected>=need){ finish(); }
   };
   masterComp.connect(sp); sp.connect(AC.destination);
-  toast("Resampling 2s — play something!");
+  toast("Grabbing 2s — play something!");
   function finish(){
+    if(done)return; done=true;
     try{ masterComp.disconnect(sp); sp.disconnect(); }catch(e){}
     const L=new Float32Array(need),R=new Float32Array(need); let off=0;
     for(const c of chunks){ const n=Math.min(c[0].length, need-off); if(n<=0)break; L.set(c[0].subarray(0,n),off);R.set(c[1].subarray(0,n),off);off+=n; }
     const buf=AC.createBuffer(2,need,SR); buf.copyToChannel(L,0);buf.copyToChannel(R,1);
-    const slot=nextPad%8; PADS[slot]={name:"resamp"+(slot+1),buffer:buf}; nextPad=slot+1; renderPads();
-    toast("Captured to pad "+(slot+1));
+    PADS[target]={name:"output "+(target+1),buffer:buf}; renderPads();
+    toast("Captured to pad "+(target+1));
   }
 }
+
+/* ---- microphone recording into the selected pad (toggle, max 8s) ---- */
+const mic={recording:false,stream:null,src:null,sp:null,chunks:[],pad:0,started:0,max:8};
+async function micRecordToPad(){
+  if(!AC) return;
+  if(mic.recording){ stopMic(); return; }
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    toast("Mic isn't available in this preview. Open the saved .html in your phone's browser to record."); return;
+  }
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    mic.stream=stream; mic.pad=selPad; mic.chunks=[]; mic.recording=true; mic.started=AC.currentTime;
+    mic.src=AC.createMediaStreamSource(stream);
+    mic.sp=AC.createScriptProcessor(4096,1,1);
+    mic.sp.onaudioprocess=(e)=>{
+      const ch=e.inputBuffer.getChannelData(0);
+      mic.chunks.push(new Float32Array(ch));
+      e.outputBuffer.getChannelData(0).fill(0); // no monitoring (prevents feedback)
+      if(AC.currentTime - mic.started >= mic.max) stopMic();
+    };
+    mic.src.connect(mic.sp); mic.sp.connect(AC.destination);
+    updateMicBtn(); toast("Recording mic — tap again to stop");
+  }catch(err){
+    mic.recording=false; updateMicBtn();
+    toast("Mic blocked. Allow microphone access, or open the .html in your browser.");
+  }
+}
+function stopMic(){
+  if(!mic.recording) return;
+  mic.recording=false;
+  try{ mic.src.disconnect(); mic.sp.disconnect(); }catch(e){}
+  try{ mic.stream.getTracks().forEach(tr=>tr.stop()); }catch(e){}
+  let total=0; mic.chunks.forEach(c=>total+=c.length);
+  updateMicBtn();
+  if(total<512){ toast("Nothing recorded"); return; }
+  const data=new Float32Array(total); let off=0; mic.chunks.forEach(c=>{ data.set(c,off); off+=c.length; });
+  // light normalize so quiet phone mics are usable
+  let peak=0; for(let i=0;i<total;i++){ const a=Math.abs(data[i]); if(a>peak)peak=a; }
+  if(peak>0.0001 && peak<0.9){ const gain=Math.min(4, 0.9/peak); for(let i=0;i<total;i++) data[i]*=gain; }
+  const buf=AC.createBuffer(1,total,SR); buf.copyToChannel(data,0);
+  PADS[mic.pad]={name:"mic "+(mic.pad+1),buffer:buf}; renderPads();
+  toast("Recorded to pad "+(mic.pad+1));
+}
+function updateMicBtn(){
+  const b=document.getElementById("micBtn"); if(!b)return;
+  if(mic.recording){ b.classList.add("rec"); b.textContent="● STOP"; }
+  else { b.classList.remove("rec"); b.textContent="🎤 RECORD MIC"; }
+}
+
 
 /* ============================================================
    WAV ENCODE / DECODE + base64 helpers
@@ -1349,16 +1465,17 @@ function fmtVal(v,unit){ if(unit==="hz")return Math.round(v)+"hz"; if(unit==="s"
 
 /* pads */
 function renderPads(){
-  const g=document.getElementById("padGrid"); g.innerHTML="";
+  const g=document.getElementById("padGrid"); if(!g) return; g.innerHTML="";
   for(let i=0;i<8;i++){
     const p=PADS[i];
-    const d=document.createElement("div"); d.className="pad"+(p?" full":"");
+    const d=document.createElement("div"); d.className="pad"+(p?" full":"")+(i===selPad?" sel":"");
     d.innerHTML=`<span class="num">${i+1}</span><span class="pn">${p?escapeHtml(p.name):"empty"}</span>`;
     if(p){ const x=document.createElement("div"); x.className="x"; x.textContent="✕";
       x.onclick=(e)=>{e.stopPropagation(); PADS[i]=null; renderPads();}; d.appendChild(x); }
-    bindHold(d, ()=>{ d.classList.add("down"); playPad(i); }, ()=>d.classList.remove("down"));
+    bindHold(d, ()=>{ selPad=i; updatePadEditor(); g.querySelectorAll(".pad").forEach((el,idx)=>el.classList.toggle("sel",idx===i)); d.classList.add("down"); playPad(i); }, ()=>d.classList.remove("down"));
     g.appendChild(d);
   }
+  updatePadEditor();
 }
 
 /* piano */
@@ -1490,12 +1607,15 @@ function wireControls(){
   // sampler
   document.getElementById("sampFile").addEventListener("change",e=>{ if(e.target.files[0]) loadSampleFile(e.target.files[0]); e.target.value=""; });
   document.getElementById("resampBtn").onclick=resampleToPad;
+  document.getElementById("micBtn").onclick=micRecordToPad;
+  document.getElementById("padClear").onclick=()=>{ PADS[selPad]=null; renderPads(); toast("Cleared pad "+(selPad+1)); };
 
   // save / files
   document.getElementById("saveBtn").onclick=saveVersion;
+  document.getElementById("wavBtn").onclick=toggleBounce;
   document.getElementById("exportBtn").onclick=()=>{ const data=serializeProject(true); downloadBlob(new Blob([JSON.stringify(data)],{type:"application/json"}), (projName()||"chordforge")+".json"); toast("Project exported"); };
   document.getElementById("importFile").addEventListener("change",e=>{ const f=e.target.files[0]; if(!f)return; const fr=new FileReader(); fr.onload=async()=>{ try{ await applyProject(JSON.parse(fr.result)); }catch(err){ toast("Invalid project file"); } }; fr.readAsText(f); e.target.value=""; });
-  document.getElementById("resetBtn").onclick=()=>{ if(!confirm("Clear all tracks, loops and samples?"))return; panic(); stopTransport(); tracks.forEach(t=>{t.loopBuffer=null;if(t.loopSource){try{t.loopSource.stop();}catch(_){}}t.loopSource=null;t.fxState=defaultFx();t.mute=false;t.solo=false;applyFx(t);}); for(let i=0;i<8;i++)PADS[i]=null; nextPad=0; updateRouting(); renderAll(); toast("Cleared"); };
+  document.getElementById("resetBtn").onclick=()=>{ if(!confirm("Clear all tracks, loops and samples?"))return; panic(); stopTransport(); tracks.forEach(t=>{t.loopBuffer=null;if(t.loopSource){try{t.loopSource.stop();}catch(_){}}t.loopSource=null;t.fxState=defaultFx();t.mute=false;t.solo=false;applyFx(t);}); for(let i=0;i<8;i++)PADS[i]=null; selPad=0; updateRouting(); renderAll(); toast("Cleared"); };
 
   // project name -> screen not needed
 }
@@ -1515,6 +1635,19 @@ document.getElementById("powerBtn").addEventListener("click",()=>{
   // resume on any later interaction too
   document.body.addEventListener("pointerdown",()=>{ if(AC&&AC.state==="suspended")AC.resume(); },{passive:true});
 });
+
+/* iOS ignores user-scalable=no, so kill double-tap-to-zoom (incl. tapping pad->pad
+   quickly) and accidental pinch-zoom that disrupt playing. */
+(function(){
+  let lastTouchEnd=0;
+  document.addEventListener("touchend",function(e){
+    const now=Date.now();
+    if(now-lastTouchEnd<=350){ e.preventDefault(); }
+    lastTouchEnd=now;
+  },{passive:false});
+  document.addEventListener("gesturestart",function(e){ e.preventDefault(); },{passive:false});
+  document.addEventListener("dblclick",function(e){ e.preventDefault(); },{passive:false});
+})();
 </script>
 </body>
 </html>
